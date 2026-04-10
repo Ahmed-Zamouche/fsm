@@ -1,2 +1,119 @@
-# fsm
-Finite State Machine
+# FSM - Lightweight Finite State Machine for Embedded Systems
+
+FSM is a lightweight, C-based Finite State Machine engine designed for embedded systems and resource-constrained environments. It features an efficient transition table architecture, a lock-free capable event queue, and supports bare-metal platforms with zero dynamic memory allocation.
+
+## Features
+
+- **Transition Tables**: Efficient, structured transition tables replace complex, error-prone guard functions.
+- **Embedded-Ready**: 
+    - Strictly static allocation (ROM-able for Flash memory).
+    - Lock-free SPSC ring buffer for efficient, thread-safe event queuing.
+    - Automatic POSIX environment detection (removes `stdio.h` dependency on bare metal).
+- **Transition Actions**: Support for executing logic directly *during* a transition.
+- **Visualization**: Built-in support to export FSM structures as PlantUML diagrams.
+- **Verified**: Full unit test suite using Googletest and integrated Bazel build system.
+
+## Quick Start
+
+### Prerequisites
+
+- C compiler (GCC, Clang, or C99-compliant embedded toolchains)
+- Bazel (for building and testing)
+
+### Embedded-Specific Considerations
+
+1. **Memory Configuration**: Configure internal queue size for your RAM constraints:
+   ```c
+   #define FSM_EVENT_QUEUE_SIZE 8 // Adjust for your memory budget
+   #include "fsm.h"
+   ```
+
+2. **Locking Implementation**: For multi-producer scenarios, define your critical section macros before including `fsm.h`:
+   ```c
+   #define queue_lock(q)   disable_interrupts()
+   #define queue_unlock(q) enable_interrupts()
+   #include "fsm.h"
+   ```
+
+3. **Bare-Metal Logging**: FSM automatically uses `stderr` on POSIX systems. On bare metal, you can override the logging mechanism:
+   ```c
+   #define FSM_LOG(...) my_uart_printf(__VA_ARGS__)
+   #include "fsm.h"
+   ```
+
+### Basic Usage
+
+```c
+#include "fsm.h"
+
+// Define a transition action
+static void my_action(void) { /* ... */ }
+
+// Define transition tables per state
+static const transition_t s0_transitions[] = {
+    FSM_TRANSITION(EVENT_1, &states[STATE_1], my_action, NULL),
+};
+
+static const fsm_state_t states[] = {
+    {
+        .id = 0,
+        .name = "State_0",
+        .transition_count = ARRAY_SIZE(s0_transitions),
+        .transitions = s0_transitions,
+    },
+};
+```
+
+## Configuration
+
+The library is configured via preprocessor definitions before including `fsm.h`:
+
+| Macro | Default | Description |
+|-------|---------|-------------|
+| `FSM_EVENT_QUEUE_SIZE` | `8` | Size of the internal event buffer |
+| `FSM_LOG` | `fprintf(stderr,...)` | Logging macro (conditional on platform) |
+
+## Building
+
+### Using Bazel (Recommended)
+
+```bash
+# Build the library
+bazel build //src:fsm
+
+# Run tests
+bazel test //src/...
+
+# Build and run the example
+bazel run //example:example
+```
+
+## Project Structure
+
+```
+.
+├── example/              # Example applications
+│   ├── main.c            # Main program demonstrating features
+│   └── fsm_ex.c          # Example FSM definition
+├── src/                  # Core library and tests
+│   ├── fsm.c             # Core FSM engine
+│   ├── fsm.h             # Public API
+│   ├── queue.c           # Lock-free SPSC ring buffer
+│   ├── test_fsm.cpp      # Unit tests for FSM
+│   └── test_queue.cpp    # Unit tests for queue
+├── third-party/          # Dependencies (Googletest)
+└── BUILD                 # Bazel build configuration
+```
+
+## Testing
+
+Comprehensive unit tests are provided using Googletest:
+
+```bash
+# Run all unit tests
+bazel test //src/...
+```
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
