@@ -18,9 +18,13 @@ extern "C" {
 
 #include <stdbool.h>
 
+#ifndef FSM_DISABLE_STDIO
 #if defined(__unix__) || defined(__APPLE__) || defined(_WIN32)
 #include <stdio.h>
 #define FSM_HAS_STDIO 1
+#else
+#define FSM_HAS_STDIO 0
+#endif
 #else
 #define FSM_HAS_STDIO 0
 #endif

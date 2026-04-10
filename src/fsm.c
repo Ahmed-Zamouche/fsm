@@ -180,12 +180,50 @@ void fsm_init(fsm_t *fsm, const char *name, const fsm_state_list_t *state_list,
               const fsm_state_t *init_state,
               const fsm_event_list_t *event_list,
               int *queue_buf, size_t queue_size) {
+  
+  // Validate input parameters
+  if (fsm == NULL || state_list == NULL || event_list == NULL || queue_buf == NULL) {
+    FSM_LOG("error: fsm_init received NULL parameter(s)\n");
+    return;
+  }
+  
+  if (queue_size < 2) {
+    FSM_LOG("error: queue_size must be at least 2\n");
+    return;
+  }
+  
+  if (state_list->length == 0) {
+    FSM_LOG("error: state_list must contain at least one state\n");
+    return;
+  }
+  
+  if (event_list->length == 0) {
+    FSM_LOG("warning: event_list is empty\n");
+  }
 
   fsm->name = name;
 
   fsm->cur_state = (const fsm_state_t *)&FSM_INITIAL_STATE;
 
-  fsm->init_state = init_state ? init_state : &state_list->states[0];
+  // Validate init_state if provided, otherwise use first state
+  if (init_state != NULL) {
+    // Check if init_state is in state_list
+    bool found = false;
+    for (size_t i = 0; i < state_list->length; i++) {
+      if (&state_list->states[i] == init_state) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      FSM_LOG("warning: init_state not found in state_list, using first state\n");
+      fsm->init_state = &state_list->states[0];
+    } else {
+      fsm->init_state = init_state;
+    }
+  } else {
+    fsm->init_state = &state_list->states[0];
+  }
 
   fsm->state_list = state_list;
 

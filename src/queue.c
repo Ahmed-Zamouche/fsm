@@ -1,7 +1,16 @@
 /**
  * @file queue.c
  * @author Ahmed Zamouche (ahmed.zamouche@gmail.com)
- * @brief
+ * @brief Simple ring buffer queue with optional thread safety.
+ * 
+ * @note Thread safety:
+ * - By default, the queue is NOT thread-safe (queue_lock/queue_unlock are no-ops)
+ * - To make it thread-safe, define QUEUE_LOCK_HDR with a header file that provides
+ *   queue_lock(queue) and queue_unlock(queue) macros that implement proper locking
+ * - For single-producer single-consumer (SPSC) scenarios, the atomic operations
+ *   provide sufficient synchronization when FSM_USE_STDATOMIC=1
+ * - For multi-producer or multi-consumer scenarios, proper locking is required
+ * 
  * @version 0.1
  * @date 2019-12-01
  *
@@ -36,19 +45,44 @@
 #endif
 
 #ifndef queue_lock
+/**
+ * @brief Default no-op lock macro
+ * @note Define queue_lock and queue_unlock macros before including queue.h
+ *       to implement proper locking for thread safety
+ */
 #define queue_lock(queue)
 #endif
 
 #ifndef queue_unlock
+/**
+ * @brief Default no-op unlock macro
+ * @note Define queue_lock and queue_unlock macros before including queue.h
+ *       to implement proper locking for thread safety
+ */
 #define queue_unlock(queue)
 #endif
 
 #if FSM_USE_STDATOMIC
+/**
+ * @brief Atomic load with relaxed ordering
+ * @note These atomic operations provide memory ordering guarantees
+ *       when FSM_USE_STDATOMIC=1, which is suitable for SPSC scenarios
+ */
 #define ATOMIC_LOAD(ptr) __atomic_load_n(ptr, __ATOMIC_RELAXED)
 #define ATOMIC_STORE(ptr, val) __atomic_store_n(ptr, val, __ATOMIC_RELAXED)
+/**
+ * @brief Atomic load with acquire semantics (for consumer)
+ */
 #define ATOMIC_LOAD_ACQ(ptr) __atomic_load_n(ptr, __ATOMIC_ACQUIRE)
+/**
+ * @brief Atomic store with release semantics (for producer)
+ */
 #define ATOMIC_STORE_REL(ptr, val) __atomic_store_n(ptr, val, __ATOMIC_RELEASE)
 #else
+/**
+ * @brief Non-atomic fallbacks (use with caution in multi-threaded environments)
+ * @note Without atomics, proper external synchronization is required
+ */
 #define ATOMIC_LOAD(ptr) (*ptr)
 #define ATOMIC_STORE(ptr, val) (*ptr = val)
 #define ATOMIC_LOAD_ACQ(ptr) (*ptr)
@@ -103,6 +137,10 @@ int queue_put(queue_t *queue, int value) {
     queue->array[wr] = value;
     ATOMIC_STORE_REL(&queue->wr_pos, (wr + 1) % queue->capacity); // Release for consumer
     res = 0;
+  } else {
+    // Queue is full
+    // Note: In multi-producer scenarios, this check-then-act race condition
+    // is prevented by the queue_lock macro when proper locking is implemented
   }
 
   queue_unlock(queue);
@@ -120,6 +158,10 @@ int queue_get(queue_t *queue, int *pValue) {
     *pValue = queue->array[rd];
     ATOMIC_STORE_REL(&queue->rd_pos, (rd + 1) % queue->capacity); // Release for producer
     res = 0;
+  } else {
+    // Queue is empty
+    // Note: In multi-consumer scenarios, this check-then-act race condition
+    // is prevented by the queue_lock macro when proper locking is implemented
   }
 
   queue_unlock(queue);

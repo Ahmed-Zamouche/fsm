@@ -32,6 +32,9 @@
 #include "fsm.h"
 #include "fsm_ex.h"
 
+// To completely disable stdio, define FSM_DISABLE_STDIO before including fsm.h
+// #define FSM_DISABLE_STDIO 1
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

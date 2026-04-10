@@ -28,12 +28,14 @@ FSM is a lightweight, C-based Finite State Machine engine designed for embedded 
    #include "fsm.h"
    ```
 
-2. **Locking Implementation**: For multi-producer scenarios, define your critical section macros before including `fsm.h`:
+2. **Locking Implementation**: For multi-producer or multi-consumer scenarios, define your critical section macros before including `fsm.h`:
    ```c
-   #define queue_lock(q)   disable_interrupts()
-   #define queue_unlock(q) enable_interrupts()
+   #define QUEUE_LOCK_HDR "my_locking.h"  // Header with queue_lock/queue_unlock macros
+   #define queue_lock(q)   my_disable_interrupts()
+   #define queue_unlock(q) my_enable_interrupts()
    #include "fsm.h"
    ```
+   For single-producer single-consumer (SPSC) scenarios, the built-in atomic operations (when `FSM_USE_STDATOMIC=1`) provide sufficient synchronization without additional locking.
 
 3. **Bare-Metal Logging**: FSM automatically uses `stderr` on POSIX systems. On bare metal, you can override the logging mechanism:
    ```c
@@ -72,6 +74,8 @@ The library is configured via preprocessor definitions before including `fsm.h`:
 |-------|---------|-------------|
 | `FSM_EVENT_QUEUE_SIZE` | `8` | Size of the internal event buffer |
 | `FSM_LOG` | `fprintf(stderr,...)` | Logging macro (conditional on platform) |
+| `FSM_DISABLE_STDIO` | Not defined | If defined, disables all stdio dependencies even on POSIX systems |
+| `FSM_USE_STDATOMIC` | `1` | Use C11 atomic operations when available |
 
 ## Building
 
