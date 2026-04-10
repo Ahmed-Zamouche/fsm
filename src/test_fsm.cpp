@@ -64,10 +64,24 @@ TEST(FsmTest, CallbackSequencing) {
 TEST(FsmTest, BasicInit) {
     fsm_t fsm;
     int q_buf[8];
-    fsm_state_list_t state_list = {0, nullptr};
-    fsm_event_list_t event_list = {0, nullptr};
     
-    fsm_init(&fsm, "test_fsm", &state_list, nullptr, &event_list, q_buf, 8);
+    // Create minimal valid state and event lists
+    static const fsm_state_t dummy_state = {
+        .id = 0,
+        .name = "dummy",
+        .on_entry = nullptr,
+        .on_exit = nullptr,
+        .transition_count = 0,
+        .transitions = nullptr
+    };
+    static const fsm_event_t dummy_event = {
+        .id = 0,
+        .name = "dummy_event"
+    };
+    fsm_state_list_t state_list = {1, &dummy_state};
+    fsm_event_list_t event_list = {1, &dummy_event};
+    
+    fsm_init(&fsm, "test_fsm", &state_list, &dummy_state, &event_list, q_buf, 8);
     
     EXPECT_STREQ(fsm.name, "test_fsm");
 }
@@ -109,11 +123,21 @@ TEST(FsmTest, FinalStateCallback) {
 TEST(FsmTest, QueueOverflow) {
     fsm_t fsm;
     int q_buf[4];
-    fsm_state_list_t state_list = {0, nullptr};
+    
+    // Create minimal valid state list
+    static const fsm_state_t dummy_state = {
+        .id = 0,
+        .name = "dummy",
+        .on_entry = nullptr,
+        .on_exit = nullptr,
+        .transition_count = 0,
+        .transitions = nullptr
+    };
+    fsm_state_list_t state_list = {1, &dummy_state};
     fsm_event_t event = {0, "E0"};
     fsm_event_list_t event_list = {1, &event};
     
-    fsm_init(&fsm, "test_fsm", &state_list, nullptr, &event_list, q_buf, 4);
+    fsm_init(&fsm, "test_fsm", &state_list, &dummy_state, &event_list, q_buf, 4);
     
     // Fill the queue (effectively 3 slots)
     for (int i = 0; i < 3; i++) {
