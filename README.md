@@ -45,6 +45,7 @@ FSM is a lightweight, C-based Finite State Machine engine designed for embedded 
 
 ### Basic Usage
 
+#### Traditional Approach
 ```c
 #include "fsm.h"
 
@@ -65,6 +66,81 @@ static const fsm_state_t states[] = {
     },
 };
 ```
+
+#### Simplified Approach (using macros for clarity)
+```c
+#include "fsm_ex.h"  // Includes the simplified macros
+
+// Declare events and states (creates enum constants)
+DECLARE_FSM_EVENTS(
+    EVENT_0 = 0,
+    EVENT_1,
+    EVENT_2
+)
+
+DECLARE_FSM_STATES(
+    STATE_0 = 0,
+    STATE_1,
+    STATE_2
+)
+
+// Define callbacks
+static void my_action(void) { /* ... */ }
+static void state0_entry(void) { /* ... */ }
+
+// Forward declare states array for self-references
+static const fsm_state_t states[3]; // Use _FSM_STATE_COUNT if your compiler supports it
+
+// Define events
+static const fsm_event_t events[] = {
+    { .id = EVENT_0, .name = "Event0" },
+    { .id = EVENT_1, .name = "Event1" },
+    { .id = EVENT_2, .name = "Event2" },
+};
+
+// Define states with inline transitions
+static const fsm_state_t states[] = {
+    {
+        .id = STATE_0,
+        .name = "State0",
+        .on_entry = state0_entry,
+        .on_exit = NULL,
+        .transition_count = 1,
+        .transitions = (const transition_t[]){
+            { .event_id = EVENT_1, .next_state = &states[STATE_1], 
+              .action = my_action, .guard = NULL }
+        }
+    },
+    {
+        .id = STATE_1,
+        .name = "State1",
+        .on_entry = NULL,
+        .on_exit = NULL,
+        .transition_count = 1,
+        .transitions = (const transition_t[]){
+            { .event_id = EVENT_2, .next_state = &states[STATE_2], 
+              .action = NULL, .guard = NULL }
+        }
+    },
+    {
+        .id = STATE_2,
+        .name = "State2",
+        .on_entry = NULL,
+        .on_exit = NULL,
+        .transition_count = 1,
+        .transitions = (const transition_t[]){
+            { .event_id = EVENT_0, .next_state = &states[STATE_0], 
+              .action = NULL, .guard = NULL }
+        }
+    },
+};
+
+// Create event and state lists
+const fsm_event_list_t event_list = {ARRAY_SIZE(events), events};
+const fsm_state_list_t state_list = {ARRAY_SIZE(states), states};
+```
+
+**Note:** The `DEFINE_EVENT`, `DEFINE_STATE`, and `TRANSITION` macros are provided for documentation purposes. Some compilers may have issues with compound literals in static initializers. In such cases, use the traditional initializer syntax as shown above.
 
 ## Configuration
 

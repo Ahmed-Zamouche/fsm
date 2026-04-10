@@ -2,8 +2,8 @@
  * @file main.c
  * @author Ahmed Zamouche (ahmed.zamouche@gmail.com)
  * @brief
- * @version 0.1
- * @date 2019-12-01
+ * @version 0.2
+ * @date 2026-04-11
  *
  *  @copyright Copyright (c) 2019
  *
@@ -72,6 +72,14 @@ int main(int argc, char **argv) {
   (void)argc;
   (void)argv;
 
+  /* 
+   * Example of simplified FSM initialization using the new macros:
+   * 1. Use DECLARE_FSM_EVENTS and DECLARE_FSM_STATES to define enums
+   * 2. Use DEFINE_EVENT to create event definitions
+   * 3. Use DEFINE_STATE with TRANSITION macros to define states inline
+   * 4. Initialize the FSM as usual
+   */
+  
   fsm_init(&fsm, (const char *)"ex", &ex_state_list, NULL, &ex_event_list,
            fsm_queue_buf, ARRAY_SIZE(fsm_queue_buf));
 
