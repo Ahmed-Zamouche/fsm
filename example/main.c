@@ -46,6 +46,7 @@
 #endif
 
 static fsm_t fsm;
+static int fsm_queue_buf[FSM_EVENT_QUEUE_SIZE];
 
 void sleep_ms(int milliseconds) // cross-platform sleep function
 {
@@ -68,7 +69,8 @@ int main(int argc, char **argv) {
   (void)argc;
   (void)argv;
 
-  fsm_init(&fsm, (const char *)"ex", &ex_state_list, NULL, &ex_event_list);
+  fsm_init(&fsm, (const char *)"ex", &ex_state_list, NULL, &ex_event_list,
+           fsm_queue_buf, ARRAY_SIZE(fsm_queue_buf));
 
   fsm_register_final_state_callback(&fsm, fsm_final_state_cb);
 

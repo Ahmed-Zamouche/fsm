@@ -31,7 +31,6 @@
  */
 #include "fsm.h"
 
-#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -51,56 +50,49 @@ const fsm_pseudo_state_t FSM_TERMINATE_STATE = {
  */
 static void fsm_final_state_default_cb(void) {}
 
-static void fsm_print_states(fsm_t *fsm, FILE *stream, const fsm_state_t *state,
-                             int *ids) {
+#if FSM_HAS_STDIO
+void fsm_print(const fsm_t *fsm, FILE *stream) {
 
-  (void)fsm;
-  if (ids[state->id]) {
-    // state already visited;
-    return;
-  }
+  fprintf(stream, "@startuml\r\n");
+  fprintf(stream, "    title `%s` Finite State Machine\r\n", fsm->name);
+  fprintf(stream, "    [*] -> %s\r\n", fsm->init_state->name);
 
-  ids[state->id] = 1;
-  for (size_t i = 0; i < fsm->event_list->length; i++) {
+  for (size_t i = 0; i < fsm->state_list->length; i++) {
+    const fsm_state_t *state = &fsm->state_list->states[i];
 
-    const fsm_event_t *event = &fsm->event_list->events[i];
+    for (size_t j = 0; j < state->transition_count; j++) {
+      const transition_t *transition = &state->transitions[j];
+      const char *event_name = "any";
 
-    const fsm_state_t *nxt_state = state->transition.guard(event);
-    if (nxt_state == (const fsm_state_t *)&FSM_TERMINATE_STATE) {
-      fprintf(stream, "   %s --> [*]: %s[%s]\r\n", state->name, event->name,
-              state->transition.name);
-    } else if (nxt_state) {
-      //--Trigger[Guard]/Effect-->
-      fprintf(stream, "    %s --> %s : %s[%s]\r\n", state->name,
-              nxt_state->name, event->name, state->transition.name);
-      fsm_print_states(fsm, stream, nxt_state, ids);
-    } else {
-      ;
+      if (transition->event_id != -1) {
+        if ((size_t)transition->event_id < fsm->event_list->length) {
+          event_name = fsm->event_list->events[transition->event_id].name;
+        } else {
+          event_name = "unknown";
+        }
+      }
+
+      if (transition->next_state == (const fsm_state_t *)&FSM_TERMINATE_STATE) {
+        fprintf(stream, "   %s --> [*]: %s", state->name, event_name);
+        if (transition->guard) fprintf(stream, " [Guard]");
+        if (transition->action) fprintf(stream, " /Action");
+        fprintf(stream, "\r\n");
+      } else if (transition->next_state) {
+        fprintf(stream, "    %s --> %s : %s", state->name,
+                transition->next_state->name, event_name);
+        if (transition->guard) fprintf(stream, " [Guard]");
+        if (transition->action) fprintf(stream, " /Action");
+        fprintf(stream, "\r\n");
+      }
     }
   }
+
+  fprintf(stream, "@enduml\r\n");
 }
+#endif
 
 int fsm_event_put(fsm_t *fsm, const fsm_event_t *event) {
   return queue_put(&fsm->queue, event->id) ? -1 : event->id;
-}
-
-void fsm_print(fsm_t *fsm, FILE *stream) {
-
-  int *ids = (int *)malloc(fsm->state_list->length * sizeof(int));
-
-  assert(ids != NULL);
-
-  memset(ids, 0, fsm->state_list->length * sizeof(int));
-
-  fprintf(stream, "@startuml\r\n");
-  fprintf(stream, "    title `%s` Finate State Machine\r\n", fsm->name);
-  fprintf(stream, "    [*] -> %s\r\n", fsm->init_state->name);
-
-  fsm_print_states(fsm, stream, fsm->init_state, ids);
-
-  fprintf(stream, "@enduml\r\n");
-
-  free(ids);
 }
 
 void fsm_register_final_state_callback(fsm_t *fsm,
@@ -114,7 +106,7 @@ void fsm_mainloop(fsm_t *fsm) {
   int event_id;
 
   if (fsm->cur_state == (const fsm_state_t *)&FSM_INITIAL_STATE) {
-    fprintf(stderr, "info: fsm `%s`, %s state\r\n", fsm->name,
+    FSM_LOG("info: fsm `%s`, %s state\r\n", fsm->name,
             FSM_INITIAL_STATE.name);
     fsm->cur_state = fsm->init_state;
     if (fsm->cur_state->on_entry) {
@@ -125,37 +117,54 @@ void fsm_mainloop(fsm_t *fsm) {
   while (!queue_get(&fsm->queue, &event_id)) {
 
     if ((size_t)event_id >= fsm->event_list->length) {
-      fprintf(stderr, "warning: fsm `%s`, unknown event id %d\r\n", fsm->name,
+      FSM_LOG("warning: fsm `%s`, unknown event id %d\r\n", fsm->name,
               event_id);
       continue;
     }
 
     const fsm_event_t *event = &fsm->event_list->events[event_id];
 
-    fprintf(stderr, "info: fsm `%s`, received event `%s`\r\n", fsm->name,
+    FSM_LOG("info: fsm `%s`, received event `%s`\r\n", fsm->name,
             event->name);
 
     if (fsm->cur_state == (const fsm_state_t *)&FSM_TERMINATE_STATE) {
       return;
     }
 
-    const fsm_state_t *nxt_state = fsm->cur_state->transition.guard(event);
+    const fsm_state_t *nxt_state = NULL;
+    void (*transition_action)(void) = NULL;
+
+    for (size_t i = 0; i < fsm->cur_state->transition_count; i++) {
+      const transition_t *transition = &fsm->cur_state->transitions[i];
+
+      if (transition->event_id == -1 || transition->event_id == event->id) {
+        if (transition->guard == NULL || transition->guard(event)) {
+          nxt_state = transition->next_state;
+          transition_action = transition->action;
+          break;
+        }
+      }
+    }
 
     if (nxt_state == NULL) {
       continue;
     }
 
-    fprintf(stderr, "info: fsm `%s`, %s -[%s]-> %s\r\n", fsm->name,
+    FSM_LOG("info: fsm `%s`, %s -[%s]-> %s\r\n", fsm->name,
             fsm->cur_state->name, event->name, nxt_state->name);
 
     if (fsm->cur_state->on_exit) {
       fsm->cur_state->on_exit();
     }
 
+    if (transition_action) {
+      transition_action();
+    }
+
     fsm->cur_state = nxt_state;
 
     if (fsm->cur_state == (const fsm_state_t *)&FSM_TERMINATE_STATE) {
-      fprintf(stderr, "info: fsm `%s`, %s state\r\n", fsm->name,
+      FSM_LOG("info: fsm `%s`, %s state\r\n", fsm->name,
               FSM_TERMINATE_STATE.name);
       fsm->final_state_cb();
       return;
@@ -169,7 +178,8 @@ void fsm_mainloop(fsm_t *fsm) {
 
 void fsm_init(fsm_t *fsm, const char *name, const fsm_state_list_t *state_list,
               const fsm_state_t *init_state,
-              const fsm_event_list_t *event_list) {
+              const fsm_event_list_t *event_list,
+              int *queue_buf, size_t queue_size) {
 
   fsm->name = name;
 
@@ -183,5 +193,5 @@ void fsm_init(fsm_t *fsm, const char *name, const fsm_state_list_t *state_list,
 
   fsm->final_state_cb = fsm_final_state_default_cb;
 
-  queue_wrap(&fsm->queue, fsm->queue_buf, ARRAY_SIZE(fsm->queue_buf));
+  queue_wrap(&fsm->queue, queue_buf, queue_size);
 }
