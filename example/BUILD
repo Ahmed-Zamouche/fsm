@@ -1,4 +1,4 @@
-load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library")
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_library", "cc_test")
 
 cc_library(
     name = "fsm_ex",
@@ -13,5 +13,20 @@ cc_binary(
     deps = [
         ":fsm_ex",
         "//src:fsm",
+    ],
+)
+
+cc_test(
+    name = "example_coverage_test",
+    srcs = [
+        "main.c",
+        "fsm_ex.c",
+        "fsm_ex.h", # Explicitly include header in srcs for compilation
+    ],
+    includes = ["."],
+    deps = [
+        "//src:fsm",
+        "@googletest//:gtest",
+        "@googletest//:gtest_main",
     ],
 )
