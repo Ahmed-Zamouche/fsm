@@ -1,12 +1,12 @@
-# load("@hedron_compile_commands//:refresh_compile_commands.bzl", "refresh_compile_commands")
+load("@hedron_compile_commands//:refresh_compile_commands.bzl", "refresh_compile_commands")
 
-# refresh_compile_commands(
-#     name = "refresh_compile_commands",
-#     targets = {
-#         "//src:fsm": "",
-#         "//src:fsm_test": "",
-#         "//src:queue_test": "",
-#         "//example:example": "",
-#         "//example:fsm_ex": "",
-#     },
-# )
+refresh_compile_commands(
+    name = "refresh_compile_commands",
+    targets = {
+        "//src:fsm": "",
+        "//src:fsm_test": "",
+        "//src:queue_test": "",
+        "//example:example": "",
+        "//example:fsm_ex": "",
+    },
+)
