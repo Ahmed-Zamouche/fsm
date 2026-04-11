@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    
+
     steps:
     # Updated from v1 to v4
     - uses: actions/checkout@v4
@@ -21,17 +21,34 @@ jobs:
         restore-keys: |
           ${{ runner.os }}-bazel-
 
-    - name: Install bazelisk
+    - name: Install Bazelisk
       run: |
         curl -LO "https://github.com/bazelbuild/bazelisk/releases/download/v1.19.0/bazelisk-linux-amd64"
         mkdir -p "${GITHUB_WORKSPACE}/bin/"
         mv bazelisk-linux-amd64 "${GITHUB_WORKSPACE}/bin/bazel"
         chmod +x "${GITHUB_WORKSPACE}/bin/bazel"
-    
+
     - name: Build
       run: |
         "${GITHUB_WORKSPACE}/bin/bazel" build //...
-        
-    - name: Test
+
+    - name: Run Tests
       run: |
         "${GITHUB_WORKSPACE}/bin/bazel" test //...
+
+    - name: Install lcov
+      run: sudo apt-get update && sudo apt-get install -y lcov
+
+    - name: Run Coverage
+      run: |
+        "${GITHUB_WORKSPACE}/bin/bazel" coverage //...
+
+    - name: Generate HTML Coverage Report
+      run: |
+        genhtml -o coverage_report --branch --show-details bazel-out/_coverage/_coverage_report.dat
+
+    - name: Upload Coverage Report
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage-report
+        path: coverage_report/
