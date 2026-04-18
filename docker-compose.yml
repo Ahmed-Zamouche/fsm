@@ -1,9 +1,15 @@
 services:
   dev:
+    # This is the 'remote' name and the 'local' name
+    image: ghcr.io/ahmed-zamouche/fms:latest
+
+    # This allows you to build locally
     build:
       context: .
       dockerfile: .devcontainer/Dockerfile
+
+    privileged: true
     volumes:
-      - /home/ahmzam/workdir/projects/fsm:/home/ahmzam/workdir/projects/fsm
-    working_dir: /home/ahmzam/workdir/projects/fsm
+      - .:/workspace/fms
+    working_dir: /workspace/fms
     command: tail -f /dev/null
